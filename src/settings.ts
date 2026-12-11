@@ -4,8 +4,11 @@ import type { Locale, LogLevel, RemoteStoreSettings } from "./types";
 
 const LOCALES: Locale[] = ["auto", "zh-CN", "zh-TW", "en", "ko", "ja"];
 const LOG_LEVELS: LogLevel[] = ["trace", "debug", "log", "info", "warn", "error", "off"];
+type SettingsTabId = "preferences" | "remote" | "imageEditing";
 
 export class ImageUploaderSettingTab extends PluginSettingTab {
+  private activeTab: SettingsTabId = "preferences";
+
   constructor(app: App, private plugin: ImageUploaderPlugin) {
     super(app, plugin);
   }
@@ -14,13 +17,50 @@ export class ImageUploaderSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
-    new Setting(containerEl).setName(this.plugin.t("generalTab")).setHeading();
-    this.renderGeneralSettings(containerEl);
-    new Setting(containerEl).setName("GitHub").setHeading();
-    this.renderStoreSettings(containerEl, this.activeStoreByType("github"));
+    this.renderTabNav(containerEl);
+    const contentEl = containerEl.createDiv({ cls: "ok-image-uploader-tab-content" });
+
+    if (this.activeTab === "preferences") {
+      this.renderPreferenceSettings(contentEl);
+      return;
+    }
+
+    if (this.activeTab === "remote") {
+      this.renderRemoteSettings(contentEl);
+      return;
+    }
+
+    this.renderImageEditingSettings(contentEl);
   }
 
-  private renderGeneralSettings(containerEl: HTMLElement): void {
+  private renderTabNav(containerEl: HTMLElement): void {
+    const tabsEl = containerEl.createDiv({ cls: "ok-image-uploader-tabs" });
+    this.addTabButton(tabsEl, "preferences", this.plugin.t("preferencesTab"));
+    this.addTabButton(tabsEl, "remote", this.plugin.t("remoteConfigTab"));
+    this.addTabButton(tabsEl, "imageEditing", this.plugin.t("imageEditingTab"));
+  }
+
+  private addTabButton(containerEl: HTMLElement, tab: SettingsTabId, label: string): void {
+    const tabEl = containerEl.createDiv({
+      cls: `ok-image-uploader-tab${this.activeTab === tab ? " is-active" : ""}`,
+      text: label
+    });
+    tabEl.setAttr("role", "tab");
+    tabEl.setAttr("tabindex", "0");
+    tabEl.setAttr("aria-selected", String(this.activeTab === tab));
+    tabEl.addEventListener("click", () => {
+      this.activeTab = tab;
+      this.display();
+    });
+    tabEl.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      this.activeTab = tab;
+      this.display();
+    });
+  }
+
+  private renderPreferenceSettings(containerEl: HTMLElement): void {
     const t = this.plugin.t;
 
     new Setting(containerEl)
@@ -45,8 +85,13 @@ export class ImageUploaderSettingTab extends PluginSettingTab {
           await this.plugin.saveSettings();
         });
       });
+  }
 
-    new Setting(containerEl)
+  private renderRemoteSettings(containerEl: HTMLElement): void {
+    const t = this.plugin.t;
+    const generalGroupEl = this.createSettingGroup(containerEl, t("remoteGeneralGroup"));
+
+    new Setting(generalGroupEl)
       .setName(t("activeStore"))
       .setDesc(t("activeStoreDesc"))
       .addDropdown((dropdown) => {
@@ -59,7 +104,7 @@ export class ImageUploaderSettingTab extends PluginSettingTab {
         });
       });
 
-    new Setting(containerEl)
+    new Setting(generalGroupEl)
       .setName(t("concurrency"))
       .addSlider((slider) =>
         slider
@@ -72,7 +117,7 @@ export class ImageUploaderSettingTab extends PluginSettingTab {
           })
       );
 
-    new Setting(containerEl)
+    new Setting(generalGroupEl)
       .setName(t("deleteLocal"))
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.deleteLocalAfterUpload).onChange(async (value) => {
@@ -80,10 +125,40 @@ export class ImageUploaderSettingTab extends PluginSettingTab {
           await this.plugin.saveSettings();
         })
       );
+
+    const githubGroupEl = this.createSettingGroup(containerEl, t("githubStoreGroup"));
+    this.renderStoreSettings(githubGroupEl, this.activeStoreByType("github"));
+  }
+
+  private renderImageEditingSettings(containerEl: HTMLElement): void {
+    const t = this.plugin.t;
+
+    new Setting(containerEl)
+      .setName(t("imageEditingEnabled"))
+      .setDesc(t("imageEditingEnabledDesc"))
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.imageEditingEnabled).onChange(async (value) => {
+          this.plugin.settings.imageEditingEnabled = value;
+          await this.plugin.saveSettings();
+        })
+      );
   }
 
   private renderStoreSettings(containerEl: HTMLElement, store: RemoteStoreSettings): void {
     const t = this.plugin.t;
+
+    new Setting(containerEl)
+      .setName(t("storeName"))
+      .addText((text) =>
+        text
+          .setPlaceholder("GitHub")
+          .setValue(store.name)
+          .onChange(async (value) => {
+            store.name = value.trim() || "GitHub";
+            await this.plugin.saveSettings();
+            this.display();
+          })
+      );
 
     new Setting(containerEl)
       .setName(t("githubRepo"))
@@ -144,6 +219,12 @@ export class ImageUploaderSettingTab extends PluginSettingTab {
           this.display();
         })
       );
+  }
+
+  private createSettingGroup(containerEl: HTMLElement, title: string): HTMLElement {
+    const groupEl = containerEl.createDiv({ cls: "ok-image-uploader-setting-group" });
+    groupEl.createEl("h3", { cls: "ok-image-uploader-setting-group-title", text: title });
+    return groupEl.createDiv({ cls: "ok-image-uploader-setting-group-body" });
   }
 
   private activeStoreByType(type: "github"): RemoteStoreSettings {

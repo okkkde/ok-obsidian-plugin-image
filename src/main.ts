@@ -27,6 +27,7 @@ export default class ImageUploaderPlugin extends Plugin {
 
     this.addSettingTab(new ImageUploaderSettingTab(this.app, this));
     this.registerMarkdownPostProcessor((el, ctx) => {
+      if (!this.settings.imageEditingEnabled) return;
       this.resizeController.process(el, ctx);
     });
 
@@ -439,5 +440,6 @@ function mergeSettings(defaults: PluginSettings, loaded: Partial<PluginSettings>
   merged.logLevel = merged.logLevel ?? defaults.logLevel;
   merged.locale = merged.locale ?? defaults.locale;
   merged.deleteLocalAfterUpload = merged.deleteLocalAfterUpload ?? defaults.deleteLocalAfterUpload;
+  merged.imageEditingEnabled = merged.imageEditingEnabled ?? defaults.imageEditingEnabled;
   return merged;
 }
