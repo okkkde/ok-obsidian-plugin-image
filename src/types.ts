@@ -27,6 +27,7 @@ export interface PluginSettings {
   locale: Locale;
   logLevel: LogLevel;
   deleteLocalAfterUpload: boolean;
+  imageEditingEnabled: boolean;
 }
 
 export interface UploadInput {

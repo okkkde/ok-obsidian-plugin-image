@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   locale: "auto",
   logLevel: "log",
   deleteLocalAfterUpload: true,
+  imageEditingEnabled: true,
   stores: [
     {
       id: DEFAULT_STORE_ID,
