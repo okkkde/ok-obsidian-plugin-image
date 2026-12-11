@@ -1,5 +1,11 @@
 # ok-obsidian-plugin-image
 
+## 0.2.1
+
+### Patch Changes
+
+- cb190f6: Organize plugin settings into tabs and add an image editing toggle.
+
 ## 0.2.0
 
 ### Minor Changes
