@@ -213,12 +213,24 @@ export class ImageUploaderSettingTab extends PluginSettingTab {
       .setName(t("privateImages"))
       .setDesc(this.privateImagesDesc())
       .addToggle((toggle) =>
-        toggle.setValue(store.github.useTokenForPrivateImages).onChange(async (value) => {
-          store.github.useTokenForPrivateImages = value;
+        toggle.setValue(store.github.privateImages).onChange(async (value) => {
+          store.github.privateImages = value;
           await this.plugin.saveSettings();
           this.display();
         })
       );
+    if (store.github.privateImages) {
+      new Setting(containerEl)
+        .setName(t("readToken"))
+        .setDesc(t("readTokenDesc"))
+        .addText((text) => {
+          text.inputEl.type = "password";
+          text.setValue(store.github.readToken).onChange(async (value) => {
+            store.github.readToken = value.trim();
+            await this.plugin.saveSettings();
+          });
+        });
+    }
   }
 
   private createSettingGroup(containerEl: HTMLElement, title: string): HTMLElement {

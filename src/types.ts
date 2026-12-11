@@ -10,7 +10,10 @@ export interface GitHubStoreSettings {
   basePath: string;
   token: string;
   customDomain: string;
-  useTokenForPrivateImages: boolean;
+  privateImages: boolean;
+  readToken: string;
+  /** Legacy setting, migrated to authenticated rendering without URL credentials. */
+  useTokenForPrivateImages?: boolean;
 }
 
 export interface RemoteStoreSettings {

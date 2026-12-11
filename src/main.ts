@@ -2,6 +2,7 @@ import { MarkdownView, Menu, Notice, Plugin, TFile } from "obsidian";
 import { DEFAULT_SETTINGS } from "./defaults";
 import { createTranslator } from "./i18n";
 import { Logger } from "./logger";
+import { PrivateImageRenderer } from "./private-images";
 import { ImageUploadProcessor } from "./processor";
 import { ImageResizeController, type RenderedImageContext } from "./resize";
 import { ImageUploaderSettingTab } from "./settings";
@@ -14,6 +15,7 @@ export default class ImageUploaderPlugin extends Plugin {
   t = createTranslator(() => this.settings.locale);
   private logger = new Logger(() => this.settings.logLevel);
   private processor!: ImageUploadProcessor;
+  private privateImages!: PrivateImageRenderer;
   private resizeController!: ImageResizeController;
   private lastPreviewImageContext: PreviewImageContext | null = null;
   private fallbackImageMenuTimer?: number;
@@ -25,8 +27,20 @@ export default class ImageUploaderPlugin extends Plugin {
       this.showRenderedImageMenu(event, context);
     });
 
+    this.privateImages = new PrivateImageRenderer(() => this.settings.stores
+      .filter((store) => store.type === "github")
+      .map((store) => store.github));
+    this.privateImages.watch(document);
+    this.registerEvent(this.app.workspace.on("window-open", (workspaceWindow) => {
+      this.privateImages.watch(workspaceWindow.doc);
+    }));
+    this.registerEvent(this.app.workspace.on("window-close", (workspaceWindow) => {
+      this.privateImages.unwatch(workspaceWindow.doc);
+    }));
+
     this.addSettingTab(new ImageUploaderSettingTab(this.app, this));
     this.registerMarkdownPostProcessor((el, ctx) => {
+      this.privateImages.scan(el, true);
       if (!this.settings.imageEditingEnabled) return;
       this.resizeController.process(el, ctx);
     });
@@ -132,6 +146,7 @@ export default class ImageUploaderPlugin extends Plugin {
   }
 
   onunload(): void {
+    this.privateImages?.dispose();
     this.logger.log("Plugin unloaded");
   }
 
@@ -143,6 +158,7 @@ export default class ImageUploaderPlugin extends Plugin {
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
     this.processor?.updateSettings(this.settings);
+    this.privateImages?.refresh();
   }
 
   private getActiveStore(): RemoteStore | null {
@@ -430,6 +446,10 @@ function mergeSettings(defaults: PluginSettings, loaded: Partial<PluginSettings>
       ...store.github
     }
   }));
+  for (const store of merged.stores) {
+    if (store.github.useTokenForPrivateImages === true) store.github.privateImages = true;
+    delete store.github.useTokenForPrivateImages;
+  }
   merged.stores = merged.stores.filter(
     (store, index, stores) => stores.findIndex((candidate) => candidate.type === store.type) === index
   );

@@ -20,7 +20,8 @@ export const DEFAULT_SETTINGS: PluginSettings = {
         basePath: "images/{yyyy}/{MM}",
         token: "",
         customDomain: "",
-        useTokenForPrivateImages: false
+        privateImages: false,
+        readToken: ""
       }
     }
   ]
