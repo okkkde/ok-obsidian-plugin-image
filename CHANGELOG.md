@@ -1,5 +1,11 @@
 # ok-obsidian-plugin-image
 
+## 0.3.0
+
+### Minor Changes
+
+- 08bccca: Render private GitHub images with authenticated reads instead of putting credentials in note URLs. Support existing configured CDN references and optionally use a separate read-only token.
+
 ## 0.2.1
 
 ### Patch Changes
