@@ -1,5 +1,11 @@
 # ok-obsidian-plugin-image
 
+## 0.4.0
+
+### Minor Changes
+
+- d209621: Serialize GitHub image writes and retry transient conflicts. Allow vault folders to opt out of automatic image uploads while retaining manual uploads.
+
 ## 0.3.0
 
 ### Minor Changes
