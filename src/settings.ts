@@ -118,6 +118,18 @@ export class ImageUploaderSettingTab extends PluginSettingTab {
       );
 
     new Setting(generalGroupEl)
+      .setName(t("excludedFolders"))
+      .addTextArea((input) => input
+        .setValue(this.plugin.settings.excludedFolders.join("\n"))
+        .onChange(async (value) => {
+          this.plugin.settings.excludedFolders = value.split(/\r?\n/)
+            .map((folder) => folder.trim().replace(/^\/+|\/+$/g, ""))
+            .filter(Boolean);
+          await this.plugin.saveSettings();
+        })
+      );
+
+    new Setting(generalGroupEl)
       .setName(t("deleteLocal"))
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.deleteLocalAfterUpload).onChange(async (value) => {

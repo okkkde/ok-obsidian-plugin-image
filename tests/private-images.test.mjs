@@ -103,3 +103,21 @@ test("rendering replaces only the in-memory image URL and restores it on unload"
   assert.equal(img.getAttribute("src"), stable);
   assert.equal(released, "blob:temporary");
 });
+
+test("stores serialize writes, retry the same path and recover from failed writes", async (t) => {
+  const calls = [];
+  const responses = [409, 201, 403, 201];
+  context.setTimeout = (callback) => setImmediate(callback);
+  t.mock.method(api, "requestUrl", async (options) => {
+    calls.push(options.url);
+    await new Promise(setImmediate);
+    return { status: responses.shift() };
+  });
+  const results = await Promise.allSettled([1, 2, 3].map((id) =>
+    new GitHubStore(String(id), profile).upload(input)
+  ));
+  assert.equal(calls.length, 4);
+  assert.equal(calls[0], calls[1]);
+  assert.deepEqual(results.map((result) => result.status), ["fulfilled", "rejected", "fulfilled"]);
+  assert.match(results[1].reason.message, /403/);
+});

@@ -164,3 +164,19 @@ test("already handled events and ordinary text pastes are left alone", async () 
   assert.equal(await fixture.processor.handlePaste(event, fixture.editor, fixture.view), false);
   assert.equal(event.defaultPrevented, false);
 });
+
+test("excluded folders skip automatic processing but allow explicit uploads", async () => {
+  const { processor, note, editor, view } = setup();
+  processor.updateSettings({ ...DEFAULT_SETTINGS, excludedFolders: ["Clippings"] });
+  note.path = "Clippings/2026/note.md";
+  processor.scheduleFile(note);
+  assert.equal(processor.debounceTimers.size, 0);
+  const event = clipboardEvent({ text: "![chart](https://example.com/chart.png)" });
+  assert.equal(await processor.handlePaste(event, editor, view), false);
+  assert.equal(event.defaultPrevented, false);
+  assert.equal((await processor.processFile(note, true)).uploaded, 1);
+  note.path = "Clippings-Other/note.md";
+  processor.scheduleFile(note);
+  assert.equal(processor.debounceTimers.size, 1);
+  clearTimeout(processor.debounceTimers.get(note.path));
+});

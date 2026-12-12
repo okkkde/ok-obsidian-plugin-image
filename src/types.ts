@@ -27,6 +27,7 @@ export interface PluginSettings {
   activeStoreId: string;
   stores: RemoteStoreSettings[];
   concurrency: number;
+  excludedFolders: string[];
   locale: Locale;
   logLevel: LogLevel;
   deleteLocalAfterUpload: boolean;

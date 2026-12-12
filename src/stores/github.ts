@@ -1,8 +1,25 @@
-import { normalizePath, requestUrl } from "obsidian";
+import { normalizePath, requestUrl, type RequestUrlParam } from "obsidian";
 import type { GitHubStoreSettings, RemoteStore, UploadInput, UploadResult } from "../types";
 import { arrayBufferToBase64, sanitizePathSegment } from "../utils";
 
 import { githubImageRef, safeImageDomain, stableRawUrl } from "./github-image-url";
+
+// Stores are recreated across notes, but all writes advance the same branch.
+let writeQueue: Promise<void> = Promise.resolve();
+
+async function putImage(options: RequestUrlParam): Promise<void> {
+  const delays = [350, 900, 1800];
+  for (let attempt = 0; ; attempt++) {
+    const response = await requestUrl(options).catch(() => {
+      throw new Error("GitHub image upload request failed.");
+    });
+    if (response.status === 200 || response.status === 201) return;
+    if (response.status !== 409 || attempt >= delays.length) {
+      throw new Error('GitHub image upload failed (HTTP ' + response.status + ').');
+    }
+    await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+  }
+}
 
 export class GitHubStore implements RemoteStore {
   readonly type = "github" as const;
@@ -13,7 +30,7 @@ export class GitHubStore implements RemoteStore {
     const { owner, repo } = parseRepo(this.settings.repo);
     const remotePath = this.createRemotePath(input);
     const endpoint = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodePath(remotePath)}`;
-    const response = await requestUrl({
+    const options: RequestUrlParam = {
       url: endpoint,
       method: "PUT",
       headers: {
@@ -28,10 +45,10 @@ export class GitHubStore implements RemoteStore {
         branch: this.settings.branch
       }),
       throw: false
-    }).catch(() => { throw new Error("GitHub image upload request failed."); });
-    if (response.status !== 200 && response.status !== 201) {
-      throw new Error(`GitHub image upload failed (HTTP ${response.status}).`);
-    }
+    };
+    const write = writeQueue.then(() => putImage(options));
+    writeQueue = write.catch(() => {});
+    await write;
 
     return {
       remotePath,

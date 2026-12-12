@@ -42,7 +42,12 @@ export class ImageUploadProcessor {
     this.settings = settings;
   }
 
+  private isExcluded(file: TFile): boolean {
+    return this.settings.excludedFolders.some((folder) => file.path.startsWith(folder + "/"));
+  }
+
   scheduleFile(file: TFile): void {
+    if (this.isExcluded(file)) return;
     if (this.selfModified.has(file.path)) {
       this.selfModified.delete(file.path);
       return;
@@ -205,7 +210,7 @@ export class ImageUploadProcessor {
   }
 
   async handlePaste(event: ClipboardEvent, editor: Editor, view: Pick<MarkdownView, "file">): Promise<boolean> {
-    if (event.defaultPrevented) return false;
+    if (event.defaultPrevented || (view.file && this.isExcluded(view.file))) return false;
 
     const store = this.getStore();
     if (!store) {
